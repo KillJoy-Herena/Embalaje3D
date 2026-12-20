@@ -6,6 +6,28 @@ logging.basicConfig(level=logging.ERROR, format='%(asctime)s - %(levelname)s - %
 def conectar_db():
     return sqlite3.connect("data/carga_contenedores.db")
 
+def inicializar_db():
+    """Crea las tablas necesarias si no existen."""
+    with conectar_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS paquetes (
+                id INTEGER PRIMARY KEY,
+                nombre TEXT,
+                peso REAL,
+                volumen REAL
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS contenedores (
+                id INTEGER PRIMARY KEY,
+                nombre TEXT,
+                capacidad_peso REAL,
+                capacidad_volumen REAL
+            )
+        """)
+        conn.commit()
+
 def obtener_paquetes():
     """Obtiene todos los paquetes de la base de datos."""
     try:

@@ -28,13 +28,13 @@ class SimuladorScreen(Screen):
 
     def cargar_datos(self, contenedor_dim, posiciones_optimizadas):
         """Carga las dimensiones del contenedor y las posiciones de los paquetes."""
+        for paquete in posiciones_optimizadas:
+            if len(paquete) not in (3, 4):
+                raise ValueError(f"Paquete inválido: {paquete}")
+            print(f"Procesando paquete con dimensiones: {paquete}")
         self.contenedor_dim = contenedor_dim
         self.paquete_posiciones = posiciones_optimizadas
         self.simulador_3d.cargar_escena(contenedor_dim, posiciones_optimizadas)
-        for  paquete in posiciones_optimizadas:
-             if len(paquete) != 3:
-                 raise ValueError(f"Paquete invalido{paquete}")
-             print(f"Procesando paquete con dimensiones: {paquete}")
 
 class Simulador3D(Widget):
     def __init__(self, **kwargs):
@@ -52,21 +52,48 @@ class Simulador3D(Widget):
         self.contenedor_dim = contenedor_dim
         self.paquete_posiciones = paquete_posiciones
 
+        vertex_fmt = [(b"vPosition", 3, "float")]
+
         # Dibujar contenedor traslúcido
         vertices, indices, colors = self.create_cube_data(*contenedor_dim)
         with self.canvas:
             PushMatrix()
             Color(0, 0, 1, 0.3)  # Azul traslúcido
-            Mesh(vertices=vertices, indices=indices, mode="lines")
+            Mesh(vertices=vertices, indices=indices, fmt=vertex_fmt, mode="lines")
             PopMatrix()
 
         # Dibujar paquetes
+        c_width, c_height, c_depth = contenedor_dim
+        cursor_x = cursor_y = cursor_z = 0.0
+        fila_alto = 0.0
+        capa_prof = 0.0
+
         for pos in paquete_posiciones:
-            width, height, depth, offset = pos
+            if len(pos) == 4:
+                width, height, depth, offset = pos
+            elif len(pos) == 3:
+                width, height, depth = pos
+                if cursor_x + width > c_width and cursor_x > 0:
+                    cursor_x = 0.0
+                    cursor_y += fila_alto
+                    fila_alto = 0.0
+                if cursor_y + height > c_height and cursor_y > 0:
+                    cursor_x = 0.0
+                    cursor_y = 0.0
+                    cursor_z += capa_prof
+                    fila_alto = 0.0
+                    capa_prof = 0.0
+                offset = (cursor_x, cursor_y, cursor_z)
+                cursor_x += width
+                fila_alto = max(fila_alto, height)
+                capa_prof = max(capa_prof, depth)
+            else:
+                raise ValueError(f"Formato de paquete inválido: {pos}")
+
             vertices, indices, colors = self.create_cube_data(width, height, depth, offset)
             with self.canvas:
                 Color(1, 0, 0, 0.5)  # Rojo traslúcido
-                Mesh(vertices=vertices, indices=indices, mode="lines")
+                Mesh(vertices=vertices, indices=indices, fmt=vertex_fmt, mode="lines")
 
     def create_cube_data(self, width, height, depth, offset=(0, 0, 0)):
         """Crea los datos de un cubo."""
